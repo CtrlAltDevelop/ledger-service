@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
+### Added
+
+- Landing page in `landing/`: a three.js hero of accounts exchanging balanced
+  debit and credit pairs beside a live append-only ledger tape, with sections
+  on the guarantees, the life of a transfer, the API, the invariants and their
+  proofs, the benchmark, known limitations and the quickstart. three.js 0.170.0
+  is vendored in `landing/vendor`; nothing loads from a CDN.
+- `Pages` workflow: publishes `landing/` to GitHub Pages on pushes to `main`.
+
+No change to the service, its API or its schema.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added
@@ -71,7 +84,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Docker image, `docker compose` stack, k6 benchmark, and CI through the
   shared `ci-workflows` pipelines.
 
-[Unreleased]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/CtrlAltDevelop/ledger-service/releases/tag/v0.1.0
