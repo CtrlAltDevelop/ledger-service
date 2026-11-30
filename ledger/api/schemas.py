@@ -153,7 +153,7 @@ class CaptureIn(Schema):
 
 
 class HoldPage(Schema):
-    items: list["HoldOut"]
+    items: list[HoldOut]
     next_cursor: str | None = Field(description="Pass as ?cursor= for the next page.")
 
 

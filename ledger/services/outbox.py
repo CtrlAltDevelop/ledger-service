@@ -54,7 +54,7 @@ class LogPublisher:
 class RedisStreamPublisher:
     """Appends each event to a Redis stream (``XADD``)."""
 
-    def __init__(self, redis_client: "Redis", stream: str) -> None:
+    def __init__(self, redis_client: Redis, stream: str) -> None:
         self._redis = redis_client
         self._stream = stream
 

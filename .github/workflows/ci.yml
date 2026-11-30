@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
     with:
-      python-version: "3.14"
+      python-version: "3.15"
       # Exported from uv.lock by `make requirements`; keep the two in step.
       requirements: requirements.txt
       # The suite needs Postgres (triggers, row locks, real concurrency) but

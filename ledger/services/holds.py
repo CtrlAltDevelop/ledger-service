@@ -132,9 +132,7 @@ def release_hold(*, client: ApiClient, hold_id: UUID) -> Hold:
     return hold
 
 
-def list_holds(
-    client: ApiClient, *, account_id: UUID | None, status: str | None
-) -> "QuerySet[Hold]":
+def list_holds(client: ApiClient, *, account_id: UUID | None, status: str | None) -> QuerySet[Hold]:
     """The client's holds. ``status`` is the effective one, so ``expired`` includes overdue."""
     rows = Hold.objects.filter(account__client=client).select_related("account__currency")
     if account_id is not None:
