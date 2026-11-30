@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ledger Service — a double-entry ledger over HTTP</title>
+  <meta name="description" content="Move money atomically, idempotently and append-only. Django, PostgreSQL, and a database that refuses to commit an unbalanced transaction.">
+  <meta name="theme-color" content="#0b0f0d">
+  <meta property="og:title" content="Ledger Service — a double-entry ledger over HTTP">
+  <meta property="og:description" content="Atomic, idempotent, append-only. Every debit has a credit, enforced by PostgreSQL.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d9f36b'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' font-family='serif' font-weight='700' fill='%230b0f0d'%3E%CE%A3%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true">Σ</span>ledger-service</a>
+    <nav aria-label="Main navigation">
+      <a href="#guarantees">Guarantees</a>
+      <a href="#lifecycle">How it works</a>
+      <a href="#api">API</a>
+      <a href="#proof">Proof</a>
+      <a class="btn small" href="https://github.com/CtrlAltDevelop/ledger-service">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-copy">
+        <p class="eyebrow">Double-entry ledger over HTTP</p>
+        <h1 id="hero-heading">Every debit<br>has a <em>credit</em>.<br>Always.</h1>
+        <p class="lead">Atomic, idempotent and append-only. Whatever the concurrency, the retries or the crashes, each transfer sums to zero in every currency — and PostgreSQL refuses to commit one that doesn't.</p>
+        <div class="cta">
+          <a class="btn" href="#quickstart">Run it locally</a>
+          <a class="btn ghost" href="https://github.com/CtrlAltDevelop/ledger-service">Read the source</a>
+        </div>
+        <ul class="stack" aria-label="Tech stack">
+          <li>Python 3.12+</li><li>Django 6.1</li><li>Django Ninja</li><li>PostgreSQL 16</li><li>Redis (optional)</li>
+        </ul>
+      </div>
+
+      <aside class="tape" aria-label="Live ledger demo (decorative)">
+        <header><span>entries · append-only</span><span class="live"><i></i>live</span></header>
+        <ol id="tape-rows" aria-hidden="true"></ol>
+        <footer><span>Σ all entries</span><output id="tape-sum">0.00</output></footer>
+      </aside>
+    </section>
+
+    <section class="stats reveal" aria-label="At a glance">
+      <dl><dt>113</dt><dd>tests, incl. property-based &amp; 40-thread races</dd></dl>
+      <dl><dt>11</dt><dd>invariants, each with the test that proves it</dd></dl>
+      <dl><dt>8</dt><dd>reconciliation checks against the raw tables</dd></dl>
+      <dl><dt>0</dt><dd>floats — decimal strings and <code>numeric(38,18)</code></dd></dl>
+    </section>
+
+    <section id="guarantees" class="section" aria-labelledby="g-heading">
+      <h2 id="g-heading" class="reveal">Guarantees, not good intentions</h2>
+      <div class="bento">
+        <article class="card big reveal"><span class="num">01</span><h3>Balanced</h3><p>Every movement is two or more entries that sum to zero per currency. A deferred constraint trigger makes the database refuse to commit anything else — so money is neither created nor destroyed.</p></article>
+        <article class="card reveal"><span class="num">02</span><h3>Append-only</h3><p>Entries and transactions are never updated or deleted — triggers enforce it. Mistakes are undone by reversal transactions, at most once each.</p></article>
+        <article class="card reveal"><span class="num">03</span><h3>Idempotent</h3><p>Every write needs an <code>Idempotency-Key</code>. Retries replay the first response, byte for byte, even when it was an error.</p></article>
+        <article class="card reveal"><span class="num">04</span><h3>Deadlock-free</h3><p>Row locks are taken in ascending account id: no overdrafts, no deadlocks, no retry loops.</p></article>
+        <article class="card reveal"><span class="num">05</span><h3>Derived balances</h3><p>Never stored. Computed from entries, with snapshots taken only under the account lock.</p></article>
+        <article class="card wide reveal"><span class="num">06</span><h3>Observable</h3><p>A transactional outbox emits every change at least once — to a log, a Redis stream or an HMAC-signed webhook — and <code>reconcile</code> re-checks every invariant, exiting 1 on any discrepancy.</p></article>
+      </div>
+    </section>
+
+    <section id="lifecycle" class="section" aria-labelledby="l-heading">
+      <h2 id="l-heading" class="reveal">Life of a transfer</h2>
+      <ol class="steps">
+        <li class="reveal"><b>Claim the key</b><span><code>INSERT … ON CONFLICT</code> inside the operation's own transaction. A duplicate replays; a different body is <code>409</code>.</span></li>
+        <li class="reveal"><b>Lock in order</b><span><code>SELECT … FOR UPDATE ORDER BY id</code> on every account touched. Opposing transfers queue instead of deadlocking.</span></li>
+        <li class="reveal"><b>Validate</b><span>Amounts fit the currency's minor unit, legs sum to zero per currency, available funds (ledger minus holds) cover the debit.</span></li>
+        <li class="reveal"><b>Write once</b><span>Entries, any snapshot and the outbox event land in the same transaction. Nothing is ever updated.</span></li>
+        <li class="reveal"><b>Commit</b><span>A deferred constraint trigger re-checks the balance at <code>COMMIT</code>. If it fails, nothing happened.</span></li>
+        <li class="reveal"><b>Publish</b><span>A worker drains the outbox with <code>SKIP LOCKED</code> and delivers at least once, with a stable id to dedupe on.</span></li>
+      </ol>
+    </section>
+
+    <section id="api" class="section" aria-labelledby="a-heading">
+      <div class="split">
+        <div class="reveal">
+          <h2 id="a-heading">One request.<br>One atomic transfer.</h2>
+          <p>Every route but <code>/healthz</code> needs a bearer token; every <code>POST</code> needs an <code>Idempotency-Key</code>. Amounts are decimal strings, never JSON numbers. OpenAPI docs live at <code>/docs</code>.</p>
+        </div>
+        <div class="code-wrap reveal">
+          <button class="copy" type="button" data-copy="api-sample">Copy</button>
+          <pre class="code" tabindex="0"><code id="api-sample">curl -s localhost:8000/v1/transfers \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{"from": "&lt;account-id&gt;", "to": "&lt;account-id&gt;",
+       "amount": "12.50", "currency": "USD"}'</code></pre>
+        </div>
+      </div>
+
+      <div class="endpoints reveal" role="table" aria-label="Endpoints">
+        <div class="ep-group"><h3>Accounts</h3>
+          <p><b class="m post">POST</b><code>/v1/accounts</code><span>Open an account</span></p>
+          <p><b class="m get">GET</b><code>/v1/accounts/{id}</code><span>Read an account</span></p>
+          <p><b class="m patch">PATCH</b><code>/v1/accounts/{id}</code><span>Freeze / unfreeze</span></p>
+          <p><b class="m get">GET</b><code>/v1/accounts/{id}/balance</code><span>ledger, held, available; <code>?as_of=</code></span></p>
+          <p><b class="m get">GET</b><code>/v1/accounts/{id}/entries</code><span>Entries, newest first</span></p>
+        </div>
+        <div class="ep-group"><h3>Money movement</h3>
+          <p><b class="m post">POST</b><code>/v1/deposits</code><span>Money in</span></p>
+          <p><b class="m post">POST</b><code>/v1/withdrawals</code><span>Money out</span></p>
+          <p><b class="m post">POST</b><code>/v1/transfers</code><span>Account to account</span></p>
+          <p><b class="m post">POST</b><code>/v1/transactions</code><span>Any balanced set of 2–50 entries</span></p>
+          <p><b class="m post">POST</b><code>/v1/transactions/{id}/reverse</code><span>Exact, linked negation</span></p>
+          <p><b class="m get">GET</b><code>/v1/transactions[/{id}]</code><span>List &amp; read, filterable</span></p>
+        </div>
+        <div class="ep-group"><h3>Holds</h3>
+          <p><b class="m post">POST</b><code>/v1/holds</code><span>Reserve funds, optional expiry</span></p>
+          <p><b class="m post">POST</b><code>/v1/holds/{id}/capture</code><span>Move up to the held amount</span></p>
+          <p><b class="m post">POST</b><code>/v1/holds/{id}/release</code><span>Let the funds go</span></p>
+          <p><b class="m get">GET</b><code>/v1/holds[/{id}]</code><span>active · captured · released · expired</span></p>
+        </div>
+      </div>
+
+      <div class="duo">
+        <div class="reveal">
+          <h3>Errors you can program against</h3>
+          <p class="muted">RFC 9457 problem details with a stable <code>code</code>.</p>
+          <ul class="codes">
+            <li><b>422</b><span>validation_error · invalid_amount · unknown_currency · currency_mismatch · unbalanced_transaction · incompatible_accounts · insufficient_funds · invalid_expiry</span></li>
+            <li><b>409</b><span>idempotency_conflict · already_reversed · not_reversible · hold_not_active · account_inactive</span></li>
+            <li><b>400</b><span>idempotency_key_required · invalid_cursor</span></li>
+            <li><b>401 · 404</b><span>unauthenticated · not_found</span></li>
+          </ul>
+        </div>
+        <div class="reveal">
+          <h3>Events, at least once</h3>
+          <p class="muted">Each carries a stable <code>id</code> to deduplicate on.</p>
+          <ul class="chips">
+            <li>transaction.posted</li><li>account.created</li><li>hold.created</li><li>hold.captured</li><li>hold.released</li><li>hold.expired</li>
+          </ul>
+          <p class="muted">Publishers: <code>log</code>, <code>redis</code>, or <code>webhook</code> signed with HMAC-SHA256 in <code>X-Ledger-Signature</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="proof" class="section" aria-labelledby="p-heading">
+      <h2 id="p-heading" class="reveal">Every claim has a test</h2>
+      <div class="table-wrap reveal">
+        <table>
+          <thead><tr><th>Invariant</th><th>Enforced by</th><th>Proven by</th></tr></thead>
+          <tbody>
+            <tr><td>Entries sum to zero per currency</td><td>Deferred constraint trigger at <code>COMMIT</code></td><td>Hypothesis random programs</td></tr>
+            <tr><td>Entries &amp; transactions never change</td><td><code>BEFORE UPDATE OR DELETE</code> triggers</td><td><code>test_append_only</code></td></tr>
+            <tr><td>No overdraft, counting holds</td><td>Row locks in id order + funds check</td><td>100 racing withdrawals → exactly 10 succeed</td></tr>
+            <tr><td>No deadlocks</td><td>Locks in ascending id</td><td>Opposing transfers test</td></tr>
+            <tr><td>One key, one effect</td><td><code>INSERT … ON CONFLICT</code> in-transaction</td><td>50 identical requests → 1 transaction</td></tr>
+            <tr><td>Reversed at most once</td><td>Unique <code>reverses_id</code> + lock</td><td>Contention test</td></tr>
+            <tr><td>One event per change</td><td>Outbox row in the same transaction</td><td>Parallel workers publish each once</td></tr>
+            <tr><td>Exact amounts</td><td><code>Decimal</code> + <code>numeric(38,18)</code> + scale check</td><td><code>test_money</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="reveal bench-title">Performance, honestly</h3>
+      <div class="bench reveal">
+        <div class="bar"><span>spread · no contention</span><i style="--w:100%"></i><b>78 /s</b><em>p95 364 ms</em></div>
+        <div class="bar hot"><span>hot · one shared account</span><i style="--w:45%"></i><b>35 /s</b><em>p95 1.08 s</em></div>
+      </div>
+      <p class="muted note reveal">k6, 4 gunicorn workers, 20 VUs, every request on a fresh key, on a laptop under Docker Desktop. Runs varied about ±30% — read it as the shape of the trade-off, not a capacity figure. A hot account halves throughput because every posting queues on one row lock.</p>
+    </section>
+
+    <section class="section" aria-labelledby="k-heading">
+      <h2 id="k-heading" class="reveal">Known limitations</h2>
+      <ul class="limits">
+        <li class="reveal"><b>Hot accounts serialise.</b> A fee account touched by every transfer caps throughput.</li>
+        <li class="reveal"><b>No currency conversion.</b> Each currency must balance on its own; no FX quotes.</li>
+        <li class="reveal"><b>Static bearer tokens.</b> No scopes, rotation or rate limiting — put a gateway in front.</li>
+        <li class="reveal"><b>Triggers don't stop TRUNCATE or a superuser.</b> Run as a non-owner role; <code>reconcile</code> catches the rest.</li>
+        <li class="reveal"><b>No bank integration.</b> Deposits and withdrawals post against a settlement account.</li>
+        <li class="reveal"><b>No maker-checker</b> approvals, and idempotency/outbox rows aren't pruned yet.</li>
+      </ul>
+    </section>
+
+    <section id="quickstart" class="section" aria-labelledby="q-heading">
+      <div class="split">
+        <div class="reveal">
+          <h2 id="q-heading">Run it in two minutes</h2>
+          <p>Needs Docker. Starts the API on <code>:8000</code>, the outbox worker, PostgreSQL and Redis. Tests run against real PostgreSQL — there is no SQLite fallback.</p>
+        </div>
+        <div class="code-wrap reveal">
+          <button class="copy" type="button" data-copy="qs-sample">Copy</button>
+          <pre class="code" tabindex="0"><code id="qs-sample">cp .env.example .env
+docker compose up -d --build
+TOKEN=$(docker compose exec -T api python manage.py create_api_client demo)
+
+curl -s localhost:8000/v1/accounts \
+  -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
+  -H 'Content-Type: application/json' \
+  -d '{"owner_id": "alice", "currency": "USD"}'
+
+make check        # ruff, mypy --strict, pytest
+make reconcile    # verify every ledger invariant</code></pre>
+        </div>
+      </div>
+      <table class="ops reveal">
+        <tbody>
+          <tr><td><code>outbox_worker</code></td><td>Always running; publishes events, finishes its batch on SIGTERM</td></tr>
+          <tr><td><code>reconcile</code></td><td>Nightly; exits 1 on any discrepancy — alert on it</td></tr>
+          <tr><td><code>expire_holds</code></td><td>Optional cron; balances are already correct without it</td></tr>
+          <tr><td><code>snapshot_balances</code></td><td>Optional, off-peak; busy accounts snapshot inline</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="final reveal" aria-labelledby="f-heading">
+      <h2 id="f-heading">Build on a ledger that<br>can't lose a cent.</h2>
+      <div class="cta">
+        <a class="btn" href="https://github.com/CtrlAltDevelop/ledger-service">Star on GitHub</a>
+        <a class="btn ghost" href="https://github.com/CtrlAltDevelop/ledger-service/tree/main/docs/adr">Read the design decisions</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Ledger Service · AGPL-3.0</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/CtrlAltDevelop/ledger-service">GitHub</a>
+      <a href="https://github.com/CtrlAltDevelop/ledger-service/tree/main/docs/adr">ADRs</a>
+      <a href="https://github.com/CtrlAltDevelop/ledger-service/blob/main/CONTRIBUTING.md">Contributing</a>
+      <a href="https://github.com/CtrlAltDevelop/ledger-service/blob/main/SECURITY.md">Security</a>
+      <a href="https://github.com/CtrlAltDevelop/ledger-service/blob/main/CHANGELOG.md">Changelog</a>
+    </nav>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+  <script src="ui.js" defer></script>
+</body>
+</html>
