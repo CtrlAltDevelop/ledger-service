@@ -13,11 +13,11 @@ permissions: {}
 jobs:
   backend:
     name: Backend
-    uses: CtrlAltDevelop/ci-workflows/.github/workflows/python-backend.yml@v1.1.1
+    uses: CtrlAltDevelop/ci-workflows/.github/workflows/python-backend.yml@v1.2.0
     permissions:
       contents: read
     with:
-      python-version: "3.14"
+      python-version: "3.15"
       # Exported from uv.lock by `make requirements`; keep the two in step.
       requirements: requirements.txt
       # The suite needs Postgres (triggers, row locks, real concurrency) but
@@ -31,7 +31,7 @@ jobs:
 
   security:
     name: Security
-    uses: CtrlAltDevelop/ci-workflows/.github/workflows/security.yml@v1.1.1
+    uses: CtrlAltDevelop/ci-workflows/.github/workflows/security.yml@v1.2.0
     permissions:
       contents: read
       security-events: write

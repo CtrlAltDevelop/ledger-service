@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-03
+
+### Changed
+
+- Requires Python 3.15; CI, ruff and mypy target 3.15.
+- Dependencies updated: gunicorn 27.0.1 (was 26.2.0), pydantic 2.14.4 with
+  pydantic-core 2.50.5, psycopg 3.3.9, redis 8.2.0, plus dev tools (ruff,
+  hypothesis, mypy-extensions).
+- CI uses `ci-workflows` v1.2.0 and runs only on pull requests to `main`; the
+  Pages workflow uses the current `actions/*` majors.
+
+No change to the API or its schema.
+
 ## [0.2.1] - 2026-11-30
 
 ### Added
@@ -84,7 +97,8 @@ No change to the service, its API or its schema.
 - Docker image, `docker compose` stack, k6 benchmark, and CI through the
   shared `ci-workflows` pipelines.
 
-[Unreleased]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/CtrlAltDevelop/ledger-service/compare/v0.1.0...v0.1.1
