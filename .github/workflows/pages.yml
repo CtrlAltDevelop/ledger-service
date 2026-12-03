@@ -2,11 +2,12 @@ name: Pages
 
 # Publishes the static landing page in landing/ to GitHub Pages.
 on:
-  pull_request:
+  push:
     branches: [main]
     paths:
-      - 'landing/**'
-      - '.github/workflows/pages.yml'
+      - "landing/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
 
 concurrency:
   group: pages
