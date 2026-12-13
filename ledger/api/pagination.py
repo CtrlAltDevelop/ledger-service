@@ -40,7 +40,7 @@ def _unpack(cursor: str) -> Any:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         return json.loads(base64.urlsafe_b64decode(padded))["before"]
-    except binascii.Error, ValueError, KeyError, TypeError:
+    except (binascii.Error, ValueError, KeyError, TypeError):
         raise errors.InvalidCursor("cursor is malformed") from None
 
 
@@ -67,7 +67,7 @@ def _decode_stamp(cursor: str) -> tuple[datetime, UUID]:
     value = _unpack(cursor)
     try:
         stamp, last_id = datetime.fromisoformat(value[0]), UUID(value[1])
-    except ValueError, TypeError, IndexError, KeyError, AttributeError:
+    except (ValueError, TypeError, IndexError, KeyError, AttributeError):
         raise errors.InvalidCursor("cursor is malformed") from None
     if stamp.tzinfo is None:
         raise errors.InvalidCursor("cursor is malformed")
