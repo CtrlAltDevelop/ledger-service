@@ -1,6 +1,6 @@
 # Ledger Service
 
-[![CI](https://github.com/CtrlAltDevelop/ledger-service/actions/workflows/ci.yml/badge.svg)](https://github.com/CtrlAltDevelop/ledger-service/actions/workflows/ci.yml)
+[![CI](https://github.com/CtrlAltDevelop/ledger-service/actions/workflows/ci.yml/badge.svg?branch=develop&event=pull_request)](https://github.com/CtrlAltDevelop/ledger-service/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Django](https://img.shields.io/badge/django-6.1-green)
 ![PostgreSQL](https://img.shields.io/badge/postgresql-16-336791)

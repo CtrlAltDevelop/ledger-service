@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Python 3.12 or newer (was 3.15); ruff and mypy target 3.12.
+  `.python-version`, the Docker image and CI use 3.15.3.
+- Dependencies updated to their latest releases, among them Django 6.1.4 and
+  psycopg 3.3.10, and lower bounds in `pyproject.toml` raised to match.
+
 ## [0.2.2] - 2026-12-03
 
 ### Changed

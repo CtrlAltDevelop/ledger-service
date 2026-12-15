@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
+    assignees:
+      - CtrlAltDevelop
     directory: "/"
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -10,7 +13,10 @@ updates:
 
   # uv.lock is the source of truth; requirements.txt is exported from it.
   - package-ecosystem: uv
+    assignees:
+      - CtrlAltDevelop
     directory: "/"
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -21,6 +27,9 @@ updates:
       - dependency-name: pydantic-core
 
   - package-ecosystem: docker
+    assignees:
+      - CtrlAltDevelop
     directory: "/"
+    target-branch: develop
     schedule:
       interval: weekly
